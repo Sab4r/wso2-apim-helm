@@ -880,11 +880,13 @@ wso2:
       # -- Container registry credentials.
       # Specify image pull secrets for private registries
       imagePullSecrets:
-        enabled: false
+        # sab4r/wso2am-custom is private: use the Secret created out of band (runbook, 03-secrets.sh)
+        enabled: true
         # -- Name of an existing image pull secret in the namespace. If set, this secret is used directly and no new secret is created.
-        name: ""
-        username: "changeme"
-        password: "changeme"
+        name: "dockerhub-pull-secret"
+        # Never put registry credentials here (a real PAT leaked this way in values-gateway.yml, Aug 2026)
+        username: ""
+        password: ""
       # -- Registry containing the image
       registry: "docker.io"
       # -- Repository name consisting the image
