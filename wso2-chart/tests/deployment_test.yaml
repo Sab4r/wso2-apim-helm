@@ -1,0 +1,119 @@
+# helm-unittest (E04, chart side). Run: helm unittest wso2-chart  (JUnit: -t JUnit -o reports/junit-helm.xml)
+suite: wso2am all-in-one deployment
+templates:
+  - templates/am/instance-1/wso2am-deployment.yaml
+  - templates/am/instance-2/wso2am-deployment.yaml
+  # included by the deployments (config checksums)
+  - templates/am/instance-1/wso2am-conf.yaml
+  - templates/am/instance-2/wso2am-conf.yaml
+  - templates/am/wso2am-conf-log4j2.yaml
+  - templates/am/wso2am-conf-secret-conf.yaml
+release:
+  name: wso2am
+  namespace: apim
+tests:
+  - it: applies the image tag written by the CI (GitOps update)
+    template: templates/am/instance-1/wso2am-deployment.yaml
+    set:
+      wso2.deployment.image.tag: 4.7.0_0.6.0-SNAPSHOT-abc1234
+    asserts:
+      - isKind:
+          of: Deployment
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: docker.io/sab4r/wso2am-custom:4.7.0_0.6.0-SNAPSHOT-abc1234
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: VERSION
+            value: 4.7.0_0.6.0-SNAPSHOT-abc1234
+
+  - it: uses the out-of-band Docker Hub pull secret (private image)
+    template: templates/am/instance-1/wso2am-deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.imagePullSecrets[0].name
+          value: dockerhub-pull-secret
+
+  - it: reads the admin password and encryption key from Secret apim-secret (no clear-text value)
+    template: templates/am/instance-1/wso2am-deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: WSO2_ADMIN_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: apim-secret
+                key: adminPassword
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: WSO2_ENCRYPTION_KEY
+            valueFrom:
+              secretKeyRef:
+                name: apim-secret
+                key: encryptionKey
+
+  - it: mounts the database passwords from the Secret when the DB keys are configured
+    template: templates/am/instance-1/wso2am-deployment.yaml
+    set:
+      wso2.apim.configurations.existingSecret.apimDBPasswordKey: apimDBPassword
+      wso2.apim.configurations.existingSecret.sharedDBPasswordKey: sharedDBPassword
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: WSO2_APIM_DB_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: apim-secret
+                key: apimDBPassword
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: WSO2_SHARED_DB_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: apim-secret
+                key: sharedDBPassword
+
+  - it: declares startup, liveness and readiness probes
+    template: templates/am/instance-1/wso2am-deployment.yaml
+    asserts:
+      - isNotNull:
+          path: spec.template.spec.containers[0].startupProbe
+      - isNotNull:
+          path: spec.template.spec.containers[0].livenessProbe
+      - isNotNull:
+          path: spec.template.spec.containers[0].readinessProbe
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.periodSeconds
+          value: 10
+
+  - it: sets resource requests and limits
+    template: templates/am/instance-1/wso2am-deployment.yaml
+    asserts:
+      - isNotNull:
+          path: spec.template.spec.containers[0].resources.requests.memory
+      - isNotNull:
+          path: spec.template.spec.containers[0].resources.limits.memory
+
+  - it: highAvailability false renders no second instance
+    template: templates/am/instance-2/wso2am-deployment.yaml
+    set:
+      wso2.deployment.highAvailability: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: highAvailability true renders the second instance
+    template: templates/am/instance-2/wso2am-deployment.yaml
+    set:
+      wso2.deployment.highAvailability: true
+    asserts:
+      - hasDocuments:
+          count: 1
+      - matchRegex:
+          path: metadata.name
+          pattern: -am-deployment-2$
