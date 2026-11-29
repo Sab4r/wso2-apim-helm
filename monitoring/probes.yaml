@@ -8,7 +8,7 @@ metadata:
     app: wso2-apim
 spec:
   jobName: wso2-apim-health
-  interval: 30s
+  interval: 15s
   module: http_2xx_insecure
   prober:
     url: blackbox.monitoring.svc:9115

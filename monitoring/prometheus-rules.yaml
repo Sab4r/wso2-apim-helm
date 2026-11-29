@@ -11,12 +11,13 @@ spec:
       rules:
         - alert: WSO2APIMDown
           expr: probe_success{job="wso2-apim-health"} == 0
-          for: 2m
+          # 30 s (was 2m): Firing measured at 3 min 15 s with 2m; demo needs < 1 min 30 (2026-11-29)
+          for: 30s
           labels:
             severity: critical
           annotations:
             summary: "WSO2 API Manager is down"
-            description: "/services/Version has not answered 200 for 2 minutes (blackbox probe)."
+            description: "/services/Version has not answered 200 for 30 seconds (blackbox probe)."
         - alert: MySQLDown
           expr: probe_success{job="wso2-mysql-tcp"} == 0
           for: 2m
