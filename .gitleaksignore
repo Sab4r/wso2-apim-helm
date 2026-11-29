@@ -1,0 +1,6 @@
+# gitleaks — 2026-11-29
+# FUITE RÉELLE (historique, commit 51a7b5c, upstream WSO2-Project) : PAT Docker Hub du compte sab4r dans
+# wso2-chart/values-gateway.yml (fichier supprimé depuis b14330f). Déjà public sur Sab4r/ et apim-gitops/.
+# Remédiation = RÉVOCATION du token sur Docker Hub (action propriétaire, voir docs/JOURNAL.md de wso2-apim-app).
+# Pas de réécriture d'historique (copies publiques existantes, §D.3). Ignoré ici pour ne pas bloquer les pushes.
+51a7b5c8bcf9af27b2c7b96e9c3349928a72568d:wso2-chart/values-gateway.yml:generic-api-key:883
