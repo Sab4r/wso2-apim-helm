@@ -72,6 +72,17 @@ spec:
       - name: {{ template "am-all-in-one.fullname" . }}-docker-registry-auth
       {{- end }}
       {{- end }}
+      {{- if .Values.mysql.enabled }}
+      initContainers:
+        # Wait until MySQL accepts connections (schemas are loaded before the readiness probe passes)
+        - name: wait-for-mysql
+          image: busybox:1.37
+          command: ["sh", "-c", "until nc -z {{ .Values.mysql.serviceName }} 3306; do echo waiting for mysql; sleep 5; done"]
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            allowPrivilegeEscalation: false
+      {{- end }}
       containers:
         - name: wso2am
           {{- if .Values.wso2.deployment.image.digest }}

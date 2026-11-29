@@ -1,0 +1,49 @@
+suite: in-cluster MySQL (phase 3)
+templates:
+  - templates/mysql/mysql.yaml
+release:
+  name: wso2am
+  namespace: apim
+tests:
+  - it: renders ConfigMap, Service and StatefulSet with a PVC
+    asserts:
+      - hasDocuments:
+          count: 3
+      - isKind:
+          of: StatefulSet
+        documentIndex: 2
+      - equal:
+          path: spec.volumeClaimTemplates[0].spec.resources.requests.storage
+          value: 2Gi
+        documentIndex: 2
+      - equal:
+          path: spec.ports[0].port
+          value: 3306
+        documentIndex: 1
+  - it: reads MySQL passwords from Secret apim-secret only
+    documentIndex: 2
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MYSQL_ROOT_PASSWORD
+            valueFrom:
+              secretKeyRef: {name: apim-secret, key: mysqlRootPassword}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MYSQL_APIM_PASSWORD
+            valueFrom:
+              secretKeyRef: {name: apim-secret, key: apimDBPassword}
+  - it: ships the official WSO2 schemas as init scripts
+    documentIndex: 0
+    asserts:
+      - matchRegex:
+          path: data["apimgt-mysql.sql"]
+          pattern: CREATE TABLE IF NOT EXISTS AM_API
+  - it: mysql.enabled=false renders nothing
+    set:
+      mysql.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
