@@ -380,8 +380,8 @@ wso2:
       existingSecret:
         secretName: "apim-secret"
         adminPasswordKey: "adminPassword"
-        apimDBPasswordKey: "" # phase 3 (MySQL): apimDBPassword
-        sharedDBPasswordKey: "" # phase 3 (MySQL): sharedDBPassword
+        apimDBPasswordKey: "apimDBPassword"
+        sharedDBPasswordKey: "sharedDBPassword"
         encryptionKeyKey: "encryptionKey"
       gatewayType: "Regular,APK,AWS,Azure,Kong"
       userStore:
@@ -397,17 +397,17 @@ wso2:
       # Only for a throw-away local render: --set wso2.apim.configurations.adminPassword=...
       adminPassword: ""
       databases:
-        # -- Database type. eg: mysql, oracle, mssql, postgres
-        type: ""
+        # -- Database type. eg: mysql, oracle, mssql, postgres ("" = embedded H2, local tests only)
+        type: "mysql"
         jdbc:
-          # -- JDBC driver class name
-          driver: ""
+          # -- JDBC driver class name (mysql-connector-j is shipped in sab4r/wso2am-custom)
+          driver: "com.mysql.cj.jdbc.Driver"
         # -- APIM APIMDB configurations. This is required for gateway only in a multi-tenancy scenario
         apim_db:
-          # -- APIM APIMDB URL
-          url: ""
+          # -- APIM APIMDB URL ("&amp;": the value is rendered into an XML datasource file)
+          url: "jdbc:mysql://apim-mysql:3306/apim_db?useSSL=false&amp;allowPublicKeyRetrieval=true&amp;characterEncoding=UTF-8"
           # -- APIM APIMDB username
-          username: ""
+          username: "apimadmin"
           # -- APIM APIMDB password
           password: ""
           # -- APIM database JDBC pool parameters
@@ -421,9 +421,9 @@ wso2:
             minIdle: 5
         shared_db:
           # -- APIM SharedDB URL
-          url: ""
+          url: "jdbc:mysql://apim-mysql:3306/shared_db?useSSL=false&amp;allowPublicKeyRetrieval=true&amp;characterEncoding=UTF-8"
           # -- APIM SharedDB username
-          username: ""
+          username: "apimadmin"
           # -- APIM SharedDB password
           password: ""
           # -- APIM database JDBC pool parameters
@@ -977,3 +977,24 @@ wso2:
           carbonDatabase: 50M
           # -- For persisting the indexed solr data
           solrIndexedData: 50M
+
+# -- In-cluster MySQL 8 for apim_db / shared_db (phase 3, CDC E09). Passwords come from Secret apim-secret
+# (keys mysqlRootPassword, apimDBPassword), created out of band (deployment-docs/scripts/03-secrets.sh).
+mysql:
+  enabled: true
+  image: "mysql:8.0.46"
+  serviceName: "apim-mysql"
+  storage:
+    size: "2Gi"
+    storageClassName: ""   # "" = default StorageClass (Minikube: standard / hostpath)
+  resources:
+    requests:
+      memory: "512Mi"
+      cpu: "250m"
+    limits:
+      memory: "1Gi"
+      cpu: "1000m"
+  secret:
+    name: "apim-secret"
+    rootPasswordKey: "mysqlRootPassword"
+    appPasswordKey: "apimDBPassword"
