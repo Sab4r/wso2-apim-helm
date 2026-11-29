@@ -7,8 +7,16 @@ base_path = "https://am.wso2.com"
 server_role = "default"
 
 [super_admin]
-username = "admin"
-password = "admin"
+username = {{ .Values.wso2.apim.configurations.adminUsername | quote }}
+{{- if .Values.wso2.apim.secureVaultEnabled }}
+password = "$secret{admin_password}"
+{{- else if and .Values.wso2.apim.configurations.existingSecret.secretName .Values.wso2.apim.configurations.existingSecret.adminPasswordKey }}
+password = "$env{WSO2_ADMIN_PASSWORD}"
+{{- else if ne (trim .Values.wso2.apim.configurations.adminPassword) "" }}
+password = {{ .Values.wso2.apim.configurations.adminPassword | quote }}
+{{- else }}
+{{- fail "Admin password is required. Configure wso2.apim.configurations.existingSecret (secretName + adminPasswordKey), secureVault, or adminPassword (local tests only)." }}
+{{- end }}
 create_admin_account = true
 
 [transport.https.properties]
