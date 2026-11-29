@@ -255,7 +255,7 @@ data:
           },
           "targets": [
             {
-              "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"apim\",container!=\"\"}[5m]))",
+              "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"apim\",pod!=\"\"}[5m]))",
               "legendFormat": "{{pod}}",
               "refId": "A"
             }
@@ -282,7 +282,7 @@ data:
           },
           "targets": [
             {
-              "expr": "sum by (pod) (container_memory_working_set_bytes{namespace=\"apim\",container!=\"\"})",
+              "expr": "sum by (pod) (container_memory_working_set_bytes{namespace=\"apim\",pod!=\"\"})",
               "legendFormat": "{{pod}}",
               "refId": "A"
             }

@@ -27,8 +27,9 @@ spec:
             description: "TCP 3306 on apim-mysql has been closed for 2 minutes."
         - alert: WSO2HighMemory
           expr: |
-            sum(container_memory_working_set_bytes{namespace="apim", container="wso2am"})
-              / sum(kube_pod_container_resource_limits{namespace="apim", container="wso2am", resource="memory"}) > 0.85
+            # cAdvisor on this runtime exposes pod-level series only (no "container" label)
+            sum by (pod) (container_memory_working_set_bytes{namespace="apim", pod=~"wso2am-.*"})
+              / sum by (pod) (kube_pod_container_resource_limits{namespace="apim", pod=~"wso2am-.*", resource="memory"}) > 0.85
           for: 5m
           labels:
             severity: warning
