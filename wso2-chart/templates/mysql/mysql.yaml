@@ -1,0 +1,137 @@
+{{- if .Values.mysql.enabled }}
+{{- $m := .Values.mysql }}
+# In-cluster MySQL for WSO2 APIM (apim_db + shared_db). Init scripts = official WSO2 4.7.0 MySQL schemas
+# (files/mysql/*.sql, copied from wso2/wso2am:4.7.0 dbscripts/). Data on a PVC (volumeClaimTemplates).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $m.serviceName }}-init
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+data:
+  00-wso2-init.sh: |
+    #!/bin/bash
+    # Runs once on an empty data directory: databases, application user, WSO2 schemas.
+    set -euo pipefail
+    mysql_root() { mysql --protocol=socket -uroot -p"$MYSQL_ROOT_PASSWORD" "$@"; }
+    mysql_root <<SQL
+    CREATE DATABASE IF NOT EXISTS apim_db   CHARACTER SET latin1;
+    CREATE DATABASE IF NOT EXISTS shared_db CHARACTER SET latin1;
+    CREATE USER IF NOT EXISTS 'apimadmin'@'%' IDENTIFIED BY '${MYSQL_APIM_PASSWORD}';
+    GRANT ALL PRIVILEGES ON apim_db.*   TO 'apimadmin'@'%';
+    GRANT ALL PRIVILEGES ON shared_db.* TO 'apimadmin'@'%';
+    FLUSH PRIVILEGES;
+    SQL
+    mysql_root shared_db < /wso2-dbscripts/shared-mysql.sql
+    mysql_root apim_db   < /wso2-dbscripts/apimgt-mysql.sql
+    echo "[wso2-init] apim_db and shared_db created and loaded"
+  shared-mysql.sql: |
+{{ .Files.Get "files/mysql/shared-mysql.sql" | indent 4 }}
+  apimgt-mysql.sql: |
+{{ .Files.Get "files/mysql/apimgt-mysql.sql" | indent 4 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $m.serviceName }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: {{ $m.serviceName }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  type: ClusterIP
+  selector:
+    app: {{ $m.serviceName }}
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: 3306
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $m.serviceName }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: {{ $m.serviceName }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  serviceName: {{ $m.serviceName }}
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ $m.serviceName }}
+  template:
+    metadata:
+      labels:
+        app: {{ $m.serviceName }}
+      annotations:
+        checksum.mysql.init: {{ .Files.Get "files/mysql/apimgt-mysql.sql" | sha256sum | trunc 16 }}
+    spec:
+      securityContext:
+        fsGroup: 999
+      containers:
+        - name: mysql
+          image: {{ $m.image }}
+          imagePullPolicy: IfNotPresent
+          args: ["--max_allowed_packet=64M", "--character-set-server=latin1"]
+          env:
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $m.secret.name }}
+                  key: {{ $m.secret.rootPasswordKey }}
+            - name: MYSQL_APIM_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $m.secret.name }}
+                  key: {{ $m.secret.appPasswordKey }}
+          ports:
+            - name: mysql
+              containerPort: 3306
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "mysql -uapimadmin -p\"$MYSQL_APIM_PASSWORD\" -e 'SELECT 1 FROM apim_db.AM_API LIMIT 1' >/dev/null 2>&1"]
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            failureThreshold: 30
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "mysqladmin ping -uroot -p\"$MYSQL_ROOT_PASSWORD\" --silent"]
+            initialDelaySeconds: 120
+            periodSeconds: 20
+            failureThreshold: 6
+          resources:
+{{ toYaml $m.resources | indent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/mysql
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d/00-wso2-init.sh
+              subPath: 00-wso2-init.sh
+            - name: init
+              mountPath: /wso2-dbscripts/shared-mysql.sql
+              subPath: shared-mysql.sql
+            - name: init
+              mountPath: /wso2-dbscripts/apimgt-mysql.sql
+              subPath: apimgt-mysql.sql
+      volumes:
+        - name: init
+          configMap:
+            name: {{ $m.serviceName }}-init
+            defaultMode: 0755
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        {{- if $m.storage.storageClassName }}
+        storageClassName: {{ $m.storage.storageClassName }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ $m.storage.size }}
+{{- end }}

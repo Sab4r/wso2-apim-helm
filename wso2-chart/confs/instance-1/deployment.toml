@@ -40,6 +40,43 @@ oauth2_authorize_url = "https://am.wso2.com/oauth2/authorize"
 [user_store]
 type = "database_unique_id"
 
+{{- $db := .Values.wso2.apim.configurations.databases }}
+{{- $sec := .Values.wso2.apim.configurations.existingSecret }}
+{{- if $db.type }}
+[database.apim_db]
+type = "{{ $db.type }}"
+url = "{{ $db.apim_db.url }}"
+username = "{{ $db.apim_db.username }}"
+{{- if and $sec.secretName $sec.apimDBPasswordKey }}
+password = "$env{WSO2_APIM_DB_PASSWORD}"
+{{- else }}
+password = {{ $db.apim_db.password | quote }}
+{{- end }}
+driver = "{{ $db.jdbc.driver }}"
+validationQuery = "SELECT 1"
+
+[database.apim_db.pool_options]
+{{- range $key, $value := $db.apim_db.poolParameters }}
+{{ $key }} = "{{ $value }}"
+{{- end }}
+
+[database.shared_db]
+type = "{{ $db.type }}"
+url = "{{ $db.shared_db.url }}"
+username = "{{ $db.shared_db.username }}"
+{{- if and $sec.secretName $sec.sharedDBPasswordKey }}
+password = "$env{WSO2_SHARED_DB_PASSWORD}"
+{{- else }}
+password = {{ $db.shared_db.password | quote }}
+{{- end }}
+driver = "{{ $db.jdbc.driver }}"
+validationQuery = "SELECT 1"
+
+[database.shared_db.pool_options]
+{{- range $key, $value := $db.shared_db.poolParameters }}
+{{ $key }} = "{{ $value }}"
+{{- end }}
+{{- else }}
 [database.apim_db]
 type = "h2"
 url = "jdbc:h2:./repository/database/WSO2AM_DB;DB_CLOSE_ON_EXIT=FALSE"
@@ -51,6 +88,7 @@ type = "h2"
 url = "jdbc:h2:./repository/database/WSO2SHARED_DB;DB_CLOSE_ON_EXIT=FALSE"
 username = "wso2carbon"
 password = "wso2carbon"
+{{- end }}
 
 [keystore.tls]
 file_name =  "wso2carbon.jks"
