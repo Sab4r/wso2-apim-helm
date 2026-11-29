@@ -2,11 +2,11 @@
 
 **Helm chart deploying WSO2 API Manager 4.7.0 (all-in-one) on Kubernetes, and the GitOps source of truth for the project.**
 
-> Part of the [apim-gitops](https://github.com/apim-gitops) project. This repo is
+> Fork [Sab4r](https://github.com/Sab4r) of the [apim-gitops](https://github.com/apim-gitops) project. This repo is
 > the **deploy** step:
-> [wso2-apim-app](https://github.com/apim-gitops/wso2-apim-app) builds the image
+> [wso2-apim-app](https://github.com/Sab4r/wso2-apim-app) builds the image
 > and commits its tag here → **wso2-apim-helm** → ArgoCD syncs the cluster.
-> Releases are cut by [ci-app-pipelines](https://github.com/apim-gitops/ci-app-pipelines).
+> Releases are cut by [ci-app-pipelines](https://github.com/Sab4r/ci-app-pipelines).
 
 This repository is the **GitOps source of truth**: the CI pipeline in
 `wso2-apim-app` updates the image tags here on `develop` and `main` builds, and
@@ -34,10 +34,6 @@ wso2-apim-helm/
 └── wso2-chart/
     ├── Chart.yaml                          # Chart metadata (name: wso2am-all-in-one, ver: 4.7.0-2)
     ├── values.yaml                         # Primary values (image tag updated by CI)
-    ├── values-gateway.yml                  # Alternate values (custom sab4r/wso2am-custom image)
-    ├── my-values.yaml                      # Deployment-specific overrides
-    ├── default_values.yaml                 # Reference values (fully commented, H2 defaults)
-    ├── default_openshift_values.yaml       # Reference values for OpenShift
     ├── confs/
     │   ├── api-manager.sh                  # WSO2 Carbon startup script
     │   ├── log4j2.properties               # Log4j2 configuration template
@@ -104,7 +100,7 @@ All WSO2 APIM profiles run in a single container:
 > The Gateway has its own listeners (8243 HTTPS, 8280 HTTP).
 
 The pods run the custom image built by
-[`wso2-apim-app`](https://github.com/apim-gitops/wso2-apim-app#docker-build)
+[`wso2-apim-app`](https://github.com/Sab4r/wso2-apim-app#docker-build)
 (`sab4r/wso2am-custom`), which carries the branded Publisher, DevPortal and Admin UIs.
 
 ### Exposed ports
@@ -124,9 +120,11 @@ The pods run the custom image built by
 
 | Probe | Type | Endpoint | Key params |
 |---|---|---|---|
-| **Startup** | TCP check | Port 9443 | initialDelay: 30s, failureThreshold: 30 |
-| **Liveness** | HTTP GET | `/services/Version` (port 9763) | initialDelay: 120s, period: 30s |
-| **Readiness** | HTTPS GET | `/api/am/gateway/v2/server-startup-healthcheck` (port 9443) | initialDelay: 30s, period: 10s |
+| **Startup** | TCP check (exec) | Port 9443 | initialDelay: 60s, period: 10s, failureThreshold: 5 |
+| **Liveness** | HTTP GET | `/services/Version` (port 9763) | initialDelay: 60s, period: 10s, failureThreshold: 5 |
+| **Readiness** | HTTPS GET | `/api/am/gateway/v2/server-startup-healthcheck` (port 9443) | initialDelay: 60s, period: 10s, failureThreshold: 5 |
+
+Values: `wso2.deployment.startupProbe|livenessProbe|readinessProbe` in `values.yaml`.
 
 ---
 
@@ -160,11 +158,22 @@ hostname, annotations, filters).
 
 | File | Purpose | Updated by |
 |---|---|---|
-| `values.yaml` | Primary default values | CI pipeline (image tag only) |
-| `values-gateway.yml` | Gateway API variant with the custom `sab4r/wso2am-custom` image | CI pipeline (image tag only) |
-| `my-values.yaml` | Deployment-specific overrides | Manual |
-| `default_values.yaml` | Reference: fully documented defaults with H2 database | Manual |
-| `default_openshift_values.yaml` | Reference: OpenShift-specific defaults | Manual |
+| `values.yaml` | Single values file (image `sab4r/wso2am-custom`) | CI pipeline (image tag only) |
+
+### Secrets
+
+No password or key is committed. The chart reads them from the Kubernetes Secret
+**`apim-secret`** (`wso2.apim.configurations.existingSecret`), created by hand in
+the `apim` namespace **before** Argo CD syncs:
+
+| Secret key | Used for | Since |
+|---|---|---|
+| `adminPassword` | `[super_admin]` password (`$env{WSO2_ADMIN_PASSWORD}`) | phase 0 |
+| `encryptionKey` | Symmetric encryption key (`$env{WSO2_ENCRYPTION_KEY}`) | phase 0 |
+| `apimDBPassword`, `sharedDBPassword` | MySQL databases | phase 3 |
+
+Procedure: `wso2-apim-app/docs/runbook.md` (section *Secrets Kubernetes*). Rendering
+fails explicitly if neither the Secret, Secure Vault nor `adminPassword` is configured.
 
 ### Key configuration categories
 
@@ -188,14 +197,14 @@ hostname, annotations, filters).
 
 ### Image tag update points
 
-The CI pipeline updates the image tag in two files with `sed`:
+The CI pipeline updates only `wso2.deployment.image.tag` in `values.yaml`, then
+checks that exactly one line was changed:
 
 ```
-wso2-chart/values.yaml          →  sed 's|tag:.*|tag: <new_tag>|'
-wso2-chart/values-gateway.yml   →  sed 's|tag:.*|tag: <new_tag>|'
+wso2-chart/values.yaml  →  sed -E 's|^(      tag: ).*$|\1"<new_tag>"|'
 ```
 
-Tag formats: [Image tagging](https://github.com/apim-gitops/wso2-apim-app#image-tagging).
+Tag formats: [Image tagging](https://github.com/Sab4r/wso2-apim-app#image-tagging).
 
 > Note: this repository needs a custom Docker registry account to push your image. To deploy, please modify `values file` :
 
@@ -216,9 +225,9 @@ Tag formats: [Image tagging](https://github.com/apim-gitops/wso2-apim-app#image-
       # -- Registry containing the image
       registry: "docker.io"
       # -- Repository name consisting the image
-      repository: "changeme"
+      repository: "sab4r/wso2am-custom"
       # -- Docker image tag
-      tag: 4.7.0_0.4.0-SNAPSHOT-b09ca567a # This line will be modified automatically by the Jenkins pipeline in `wso2-apim-app`
+      tag: "4.7.0_0.4.0-SNAPSHOT-b09ca567a" # This line will be modified automatically by the Jenkins pipeline in `wso2-apim-app`
       # -- Refer to the Kubernetes documentation on updating images (https://kubernetes.io/docs/concepts/containers/images/#updating-images)
       imagePullPolicy: IfNotPresent
 ```
@@ -247,8 +256,8 @@ pipeline commits the new image tag, and ArgoCD deploys it.
 ```mermaid
 flowchart LR
     pipeline["wso2-apim-app<br/>Multibranch Pipeline"] -->|"on develop + main<br/>(Update Helm stage)"| clone["git clone<br/>wso2-apim-helm"]
-    clone --> sed["sed image tag in<br/>values.yaml + values-gateway.yml"]
-    sed --> commit["git commit<br/>'chore: update image to TAG [skip ci]'"]
+    clone --> sed["sed image tag in<br/>values.yaml (image.tag)"]
+    sed --> commit["git commit<br/>'ci: update image tag TAG [skip ci]'"]
     commit --> push["git push origin main"]
     push --> argocd["ArgoCD<br/>detects change, syncs cluster"]
 ```
@@ -256,11 +265,10 @@ flowchart LR
 ### Update flow
 
 1. A build succeeds on `develop` or `main` in
-   [`wso2-apim-app`](https://github.com/apim-gitops/wso2-apim-app#ci-pipeline)
+   [`wso2-apim-app`](https://github.com/Sab4r/wso2-apim-app#ci-pipeline)
    and the image is pushed to Docker Hub.
-2. The **Update Helm** stage clones this repo, rewrites the `tag:` in
-   `values.yaml` and `values-gateway.yml`, and commits
-   `chore: update image to <tag> [skip ci]`.
+2. The **Update Helm** stage clones this repo, rewrites `wso2.deployment.image.tag` in
+   `values.yaml`, and commits `ci: update image tag <tag> [skip ci]`.
 3. It pushes to `main`. `[skip ci]` prevents the commit from triggering any
    other pipeline.
 4. ArgoCD detects the new commit and syncs the cluster, which rolls out the
