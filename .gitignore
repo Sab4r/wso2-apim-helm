@@ -1,7 +1,11 @@
 
-# Secrets locaux (MODE-AUTONOME §B) — jamais versionnés
+# Secrets locaux — jamais versionnés
 .apim-secrets/
 *.pem
 *.key
 secrets.env
 reports/
+# Fichiers de travail locaux (non publiés)
+CLAUDE.md
+MODE-AUTONOME.md
+.claude/
