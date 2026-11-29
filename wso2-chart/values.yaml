@@ -892,7 +892,7 @@ wso2:
       # -- Repository name consisting the image
       repository: "sab4r/wso2am-custom"
       # -- Docker image tag
-      tag: "4.7.0_0.6.0-SNAPSHOT-6f10ed244"
+      tag: "4.7.0_0.6.0-SNAPSHOT-4783f4260"
       # -- Refer to the Kubernetes documentation on updating images (https://kubernetes.io/docs/concepts/containers/images/#updating-images)
       imagePullPolicy: IfNotPresent
 
