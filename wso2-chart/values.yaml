@@ -923,8 +923,9 @@ wso2:
       initialDelaySeconds: 60
       # -- How often (in seconds) to perform the probe
       periodSeconds: 10
-      # -- Minimum consecutive successes for the probe to be considered successful after having failed
-      failureThreshold: 5
+      # -- Consecutive failures before the container is restarted. 30 x 10 s + 60 s = 6 min startup budget:
+      # WSO2 APIM needs 2-4 min on Minikube (4 CPU shared); 5 (110 s) caused a restart loop (2026-11-29).
+      failureThreshold: 30
     # Indicates whether the container is running
     livenessProbe:
       # -- Number of seconds after the container has started before liveness probes are initiated
