@@ -1,0 +1,44 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: wso2-apim-alerts
+  namespace: monitoring
+  labels:
+    app: wso2-apim
+spec:
+  groups:
+    - name: wso2-apim
+      rules:
+        - alert: WSO2APIMDown
+          expr: probe_success{job="wso2-apim-health"} == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "WSO2 API Manager is down"
+            description: "/services/Version has not answered 200 for 2 minutes (blackbox probe)."
+        - alert: MySQLDown
+          expr: probe_success{job="wso2-mysql-tcp"} == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "MySQL (apim_db/shared_db) is unreachable"
+            description: "TCP 3306 on apim-mysql has been closed for 2 minutes."
+        - alert: WSO2HighMemory
+          expr: |
+            sum(container_memory_working_set_bytes{namespace="apim", container="wso2am"})
+              / sum(kube_pod_container_resource_limits{namespace="apim", container="wso2am", resource="memory"}) > 0.85
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "WSO2 container above 85 % of its memory limit"
+            description: "Working set > 85 % of the limit for 5 minutes (heap pressure, risk of OOMKill)."
+        - alert: PodRestarting
+          expr: increase(kube_pod_container_status_restarts_total{namespace="apim"}[15m]) > 2
+          labels:
+            severity: warning
+          annotations:
+            summary: "Pod {{ $labels.pod }} restarts repeatedly"
+            description: "More than 2 restarts in 15 minutes in namespace apim."

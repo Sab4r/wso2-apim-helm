@@ -1,0 +1,40 @@
+# Availability probes through the blackbox exporter (no metrics agent inside the WSO2 image).
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: wso2-apim-health
+  namespace: monitoring
+  labels:
+    app: wso2-apim
+spec:
+  jobName: wso2-apim-health
+  interval: 30s
+  module: http_2xx_insecure
+  prober:
+    url: blackbox.monitoring.svc:9115
+  targets:
+    staticConfig:
+      static:
+        - https://wso2am-wso2am-all-in-one-am-service.apim.svc:9443/services/Version
+      labels:
+        service: wso2-apim
+---
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: wso2-mysql-tcp
+  namespace: monitoring
+  labels:
+    app: wso2-apim
+spec:
+  jobName: wso2-mysql-tcp
+  interval: 30s
+  module: tcp_connect
+  prober:
+    url: blackbox.monitoring.svc:9115
+  targets:
+    staticConfig:
+      static:
+        - apim-mysql.apim.svc:3306
+      labels:
+        service: mysql
